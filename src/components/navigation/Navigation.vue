@@ -79,6 +79,21 @@
 
             <v-divider vertical class="white" />
 
+            <div class="d-flex flex-column align-center justify-space-around">
+              <v-btn
+                fab
+                x-small
+                elevation="0"
+                color="white"
+                @click="passwordDialog = true"
+              >
+                <v-icon color="primary"> mdi-lock-reset</v-icon>
+              </v-btn>
+              <p class="text-caption mb-0 mt-2 white--text text-center">
+                Password
+              </p>
+            </div>
+
             <div class="d-flex flex-column align-center justify-end">
               <v-btn
                 fab
@@ -111,6 +126,16 @@
             >
               Sign out
             </p> -->
+            <v-btn
+              fab
+              small
+              elevation="0"
+              color="white"
+              class="mr-2"
+              @click="passwordDialog = true"
+            >
+              <v-icon color="primary" size="20"> mdi-lock-reset</v-icon>
+            </v-btn>
             <v-btn fab small elevation="0" color="white" @click="handleLogout">
               <v-icon color="primary" size="20"> mdi-logout-variant</v-icon>
             </v-btn>
@@ -118,15 +143,25 @@
         </v-col>
       </v-row>
     </v-container>
+
+    <UserPasswordDialog
+      :opened="passwordDialog"
+      :onClose="() => (passwordDialog = false)"
+      :loading="getLoading('userPassword')"
+      :meta="currentUserMeta"
+      @onSubmit="handleSubmitPassword"
+    />
   </div>
 </template>
 
 <script>
 import { mapActions, mapGetters, mapMutations, mapState } from "vuex";
 import { auth } from "@/utils/auth";
+import UserPasswordDialog from "@/components/dialogs/UserPasswordDialog.vue";
 
 export default {
   name: "Navigation",
+  components: { UserPasswordDialog },
   data: () => ({
     institution: {
       name: "Systems Plus College Foundation",
@@ -135,10 +170,11 @@ export default {
     },
 
     activeButton: null,
+    passwordDialog: false,
   }),
   computed: {
     ...mapState("cashier", ["sessions"]),
-    ...mapGetters("cashier", ["getSession"]),
+    ...mapGetters("cashier", ["getSession", "getLoading"]),
 
     activeRouteButton: function () {
       return this.activeButton
@@ -206,12 +242,33 @@ export default {
     isAdmin() {
       return auth.user()?.role === "ADMIN";
     },
+    currentUserMeta() {
+      const user = auth.user();
+      if (!user) return null;
+
+      return {
+        fullName: [user.firstName, user.lastName].filter(Boolean).join(" "),
+        username: user.username,
+      };
+    },
   },
 
   methods: {
     ...mapActions("authentication", ["logout"]),
-    ...mapActions("cashier", ["fetchSessions"]),
+    ...mapActions("cashier", ["fetchSessions", "changeCashierPassword"]),
     ...mapMutations("cashier", ["SET_CURRENT_CASHIER", "SET_DIALOG"]),
+
+    async handleSubmitPassword(payload) {
+      const user = auth.user();
+      if (!user) return;
+
+      const success = await this.changeCashierPassword({
+        userId: user.userId,
+        payload,
+      });
+
+      if (success) this.passwordDialog = false;
+    },
 
     async redirect(route) {
       this.activeButton = route.name;
